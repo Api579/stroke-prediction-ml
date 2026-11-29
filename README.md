@@ -39,3 +39,5 @@ jupyter notebook ML_code.ipynb
 ```
 
 **Note:** Keep the CSV in the same folder as the notebook.
+
+Team (3 members): Tay Yuyang, Apichart Yapakdee, Wai Yan Myint
