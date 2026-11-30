@@ -1,43 +1,58 @@
-# Stroke Prediction: Demographic vs Health Indicators
+# Stroke Prediction: Demographic vs Health Factors
 
-## About Project
+Do **demographic factors** (age, gender, marital status, residence) or **health factors** (hypertension, heart disease, glucose level, BMI, smoking) better predict stroke?
 
-Investigates whether **demographic data** or **health data** is a better predictor of stroke, includes logistic regression models for prediction.
+Originally a group project for an NTU machine learning module (Team of 3: Tay Yuyang, Apichart Yapakdee, Wai Yan Myint). After the course I reworked the analysis to fix a data leakage problem and evaluate it properly, with AI assistance (Claude).
 
-Problem is in 2 parts:
-- **Problem 1 – Demographic perspective:** gender, age, marital status, residence type
-- **Problem 2 – Health perspective:** hypertension, heart disease, average glucose level, BMI, smoking status
+## Results (v2, leakage-free)
 
-### Approach
+Logistic regression vs random forest, stratified 5-fold cross-validation on the training set, SMOTE applied to training folds only:
 
-- Cleaned the data (removed ambiguous/missing values; no duplicate records)
-- Exploratory analysis with correlation, histograms, violin plots, pair plots and heatmaps
-- Handled the heavily imbalanced dataset (249 stroke vs 4,860 non-stroke cases) using **SMOTE** oversampling
-- Built **logistic regression** models, since stroke is a binary outcome
-- Evaluated with precision, recall, F1-score and accuracy, and compared each variable individually against stroke
+| Features | Model | Recall | Precision | ROC-AUC |
+|---|---|---|---|---|
+| Demographic | Logistic regression | 0.77 | 0.13 | 0.83 |
+| Health | Logistic regression | 0.58 | 0.10 | 0.70 |
+| All | Logistic regression | 0.81 | 0.14 | **0.84** |
+| All | Random forest | 0.21 | 0.11 | 0.81 |
 
-## Dataset
+On the untouched test set (1,022 patients, 50 strokes), the best model (logistic regression, all features) reached **ROC-AUC 0.83 and caught 80% of strokes**. About **13 in every 100 patients it flags** actually had a stroke.
 
-The dataset is the **Stroke Prediction Dataset** from **Kaggle**, by fedesoriano:
-https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset
+**Findings**
+- Demographic factors predict stroke better than health factors (ROC-AUC 0.83 vs 0.70), and that advantage is almost entirely **age**.
+- Without balancing, the model reaches 95% accuracy by predicting "no stroke" for almost everyone: it catches 1 of 50 strokes.
+- Logistic regression generalised better than a random forest on this small dataset.
 
-It contains 5,110 patient records with 12 columns (id, gender, age, hypertension, heart_disease, ever_married, work_type, Residence_type, avg_glucose_level, bmi, smoking_status, stroke).
+## The leakage fix
 
-## Repository Contents
+The original notebook (`ML_code.ipynb`) applied SMOTE oversampling to the **whole dataset before splitting** it into training and test sets. Synthetic copies of training patients therefore ended up in the test set, which inflated the scores.
+
+`ML_code_v2.ipynb` splits first, then applies SMOTE inside an `imblearn` pipeline so it only ever touches training data. The test set stays real and imbalanced (about 5% strokes).
+
+| | Precision | Recall |
+|---|---|---|
+| v1 method (SMOTE before split) | 0.75 | 0.82 |
+| v2 method (SMOTE on training data only) | 0.13 | 0.80 |
+
+The honest precision is much lower: on real data, most alerts are false alarms. That's the number that would hold up in practice.
+
+## Limitations
+
+A small dataset (249 stroke cases out of 5,109) from a single public source, with many unknown smoking statuses and no clinical validation. Odds ratios show association, not cause. Not for medical use.
+
+## Files
 
 | File | Description |
-|------|-------------|
-| `ML_code.ipynb` | Jupyter notebook with the full analysis and models |
-| `healthcare-dataset-stroke-data.csv` | Dataset (from Kaggle) |
-| `Slides_Presentation.pptx` | Project presentation slides |
+|---|---|
+| `ML_code_v2.ipynb` | Leakage-free rework: pipelines, cross-validation, model comparison, threshold tuning |
+| `ML_code.ipynb` | Original group notebook (kept unchanged for reference) |
+| `healthcare-dataset-stroke-data.csv` | [Stroke Prediction Dataset](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset) by fedesoriano (Kaggle) |
+| `Slides_Presentation.pptx` | Original project presentation |
 
-## How to Run
+## How to run
 
-```bash
-pip install numpy pandas seaborn matplotlib scikit-learn imbalanced-learn jupyter
-jupyter notebook ML_code.ipynb
+```
+pip install numpy pandas matplotlib scikit-learn imbalanced-learn jupyter
+jupyter notebook ML_code_v2.ipynb
 ```
 
-**Note:** Keep the CSV in the same folder as the notebook.
-
-Team (3 members): Tay Yuyang, Apichart Yapakdee, Wai Yan Myint
+Keep the CSV in the same folder as the notebook.
