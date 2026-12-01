@@ -14,13 +14,15 @@ Logistic regression vs random forest, stratified 5-fold cross-validation on the 
 | Health | Logistic regression | 0.58 | 0.10 | 0.70 |
 | All | Logistic regression | 0.81 | 0.14 | **0.84** |
 | All | Random forest | 0.21 | 0.11 | 0.81 |
+| All | Random forest, class weights instead of SMOTE | 0.29 | 0.23 | **0.84** |
 
 On the untouched test set (1,022 patients, 50 strokes), the best model (logistic regression, all features) reached **ROC-AUC 0.83 and caught 80% of strokes**. About **13 in every 100 patients it flags** actually had a stroke.
 
 **Findings**
 - Demographic factors predict stroke better than health factors (ROC-AUC 0.83 vs 0.70), and that advantage is almost entirely **age**.
 - Without balancing, the model reaches 95% accuracy by predicting "no stroke" for almost everyone: it catches 1 of 50 strokes.
-- Logistic regression generalised better than a random forest on this small dataset.
+- With SMOTE, the random forest looked worse than logistic regression. With **class weights** instead of SMOTE it ties (ROC-AUC 0.84), and at the same 80% recall every model flags about 14% true strokes. So the choice of model and balancing method barely matters here; logistic regression stays the final model because its odds ratios explain each prediction.
+- For logistic regression, class weights work exactly as well as SMOTE, without any synthetic patients.
 
 ## The leakage fix
 
@@ -43,7 +45,8 @@ A small dataset (249 stroke cases out of 5,109) from a single public source, wit
 
 | File | Description |
 |---|---|
-| `ML_code_v2.ipynb` | Leakage-free rework: pipelines, cross-validation, model comparison, threshold tuning |
+| `ML_code_v2.ipynb` | Leakage-free rework: pipelines, cross-validation, model and balancing comparison, threshold tuning, saved model |
+| `requirements.txt` | Python packages, pinned to the versions the notebook was last run with |
 | `ML_code.ipynb` | Original group notebook (kept unchanged for reference) |
 | `healthcare-dataset-stroke-data.csv` | [Stroke Prediction Dataset](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset) by fedesoriano (Kaggle) |
 | `Slides_Presentation.pptx` | Original project presentation |
@@ -51,8 +54,24 @@ A small dataset (249 stroke cases out of 5,109) from a single public source, wit
 ## How to run
 
 ```
-pip install numpy pandas matplotlib scikit-learn imbalanced-learn jupyter
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
 jupyter notebook ML_code_v2.ipynb
 ```
 
-Keep the CSV in the same folder as the notebook.
+Keep the CSV in the same folder as the notebook. All randomness uses a fixed seed (42), so a rerun gives the same numbers.
+
+Running the notebook also saves the final model to `stroke_model.joblib` (not committed). To score a new patient:
+
+```python
+import joblib, pandas as pd
+saved = joblib.load('stroke_model.joblib')   # only load model files you made yourself
+patient = pd.DataFrame([{'gender': 'Female', 'age': 72, 'hypertension': 1, 'heart_disease': 0,
+                         'ever_married': 'Yes', 'work_type': 'Private', 'Residence_type': 'Urban',
+                         'avg_glucose_level': 180.0, 'bmi': 29.0, 'smoking_status': 'formerly smoked'}])
+score = saved['model'].predict_proba(patient)[0, 1]
+print('flag for follow-up' if score >= saved['threshold'] else 'no flag')
+```
+
+The score ranks risk but isn't a calibrated probability, so use it with the saved threshold.
